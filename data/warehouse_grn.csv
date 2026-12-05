@@ -1,0 +1,4 @@
+inv_no,grn_id,received_qty_ok
+INV-101,GRN-501,True
+INV-102,GRN-502,True
+INV-104,GRN-504,True
