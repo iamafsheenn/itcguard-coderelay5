@@ -1,10 +1,10 @@
-<p align='center'>
-  <img src='assets/itcguard-banner.svg' alt='ITCGuard — Autonomous 4-Way GST IMS Reconciliation & ITC Firewall' width='100%' />
+﻿<p align='center'>
+  <img src='assets/itcguard-banner.svg' alt='ITCGuard â€” Autonomous 4-Way GST IMS Reconciliation & ITC Firewall' width='100%' />
 </p>
 
 <p align='center'>
-  <strong>Team Athera · Code Relay 5.0 (IIT Bhubaneswar)</strong> · Track: Web2 — Agentic AI &amp; TrueFoundry<br/>
-  <a href='https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing'><strong>Watch Live Agent Demo (45s End-to-End Run) →</strong></a>
+  <strong>Team Athera Â· Code Relay 5.0 (IIT Bhubaneswar)</strong> Â· Track: Web2 â€” Agentic AI &amp; TrueFoundry<br/>
+  <a href='https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing'><strong>Watch Live Agent Demo (45s End-to-End Run) â†’</strong></a>
 </p>
 
 ---
@@ -25,7 +25,7 @@ flowchart LR
     B -.->|HTTP 503 Timeout| B
     B --> C[ComplianceAuditor Sub-Agent<br/>4-Way Ledger Join]
     C --> D{Policy & Legal Guardrails}
-    D -->|Exact 4-Way Match| E1[ACCEPT · ₹1,00,000]
+    D -->|Exact 4-Way Match| E1[ACCEPT Â· â‚¹1,00,000]
     D -->|IMS Tax > Books| E2[KEEP_PENDING + EN/TA Notice]
     D -->|Missing GRN| E3[KEEP_PENDING]
     D -->|1-Char GSTIN Typo| E4[MANUAL_CA_REVIEW + Evidence Pack]
@@ -40,7 +40,7 @@ flowchart LR
 
 | Invoice | Supplier | 4-Way Audit Finding | Decision | Execution Status |
 | :--- | :--- | :--- | :---: | :--- |
-| INV-101 | Kovai Steel Works | Clean match across Books, IMS, GRN, and Bank UTR | ACCEPT | Processed (₹1,00,000 ITC secured) |
+| INV-101 | Kovai Steel Works | Clean match across Books, IMS, GRN, and Bank UTR | ACCEPT | Processed (â‚¹1,00,000 ITC secured) |
 | INV-102 | Madras Logistics Pvt Ltd | IMS GST exceeds Purchase Register | KEEP_PENDING | Bilingual (English + Tamil) Notice Sent |
 | INV-103 | Apex Industrial | Warehouse GRN missing (unpaid) | KEEP_PENDING | Blocked from deemed auto-acceptance |
 | INV-104 | Sri Balaji Packaging | 1-character GSTIN mismatch (M1Z9 vs M1Z8) | MANUAL_CA_REVIEW | *Bhandari Scrap* hold + *Shaurya Alloys* pack |
@@ -54,7 +54,7 @@ flowchart LR
 
 ### Repository Layout
 
-`	ext
+```text
 itcguard-coderelay5/
 ├── assets/
 │   └── itcguard-banner.svg     # Custom animated 4-way reconciliation header
@@ -69,13 +69,13 @@ itcguard-coderelay5/
 └── skills/
     └── gst-ims-policy/
         └── SKILL.md            # GST IMS compliance rules & legal guardrails
-`
+```
 
 ---
 
 ### Quickstart
 
-`ash
+```bash
 # 1. Generate synthetic 4-way datasets
 python data/generate_data.py
 
@@ -88,4 +88,5 @@ cloudflared tunnel --url [http://127.0.0.1:8000](http://127.0.0.1:8000)
 
 # 4. Launch TrueForge, connect gst-ims-mcp + gst-ims-policy, and run itcguard
 npx @truefoundry/trueforge@latest
-`
+```
+
