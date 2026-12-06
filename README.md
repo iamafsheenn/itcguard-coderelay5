@@ -1,93 +1,75 @@
-<p align='center'>
-  <img src='assets/itcguard-banner.svg' alt='ITCGuard &mdash; Autonomous 4-Way GST IMS Reconciliation & ITC Firewall' width='100%' />
+<p align="center">
+  <img src="assets/itcguard-banner.svg" alt="ITCGuard Banner" width="100%" />
 </p>
 
-<p align='center'>
+<p align="center">
   <strong>Team Athera &middot; Code Relay 5.0 (IIT Bhubaneswar)</strong> &middot; Track: Web2 &mdash; Agentic AI &amp; TrueFoundry<br/>
-  <a href='https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing'><strong>Watch Live Agent Demo (45s End-to-End Run) &rarr;</strong></a>
+  <a href="https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing"><strong>&raquo; Watch Live Agent Demo (45s End-to-End Run) &laquo;</strong></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Model-Gemini_3.1_Flash--Lite-8A2BE2?style=flat-square&logo=google&logoColor=white" alt="Model" />
+  <img src="https://img.shields.io/badge/Platform-TrueForge-06B6D4?style=flat-square&logo=cloud-applications&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/Runtime-Daytona_Sandbox-10B981?style=flat-square&logo=docker&logoColor=white" alt="Runtime" />
+  <img src="https://img.shields.io/badge/Protocol-FastMCP-F59E0B?style=flat-square&logo=fastapi&logoColor=white" alt="Protocol" />
+  <img src="https://img.shields.io/badge/Triage-4--Way_Reconciliation-3B82F6?style=flat-square" alt="Triage" />
 </p>
 
 ---
 
-### The Problem
+### &bull; Overview
 
-Under India's **GST Invoice Management System (IMS)**, supplier invoices left unattended in the IMS inbox before GSTR-2B generation face **deemed auto-acceptance**. Accepting an overstated tax amount, an undelivered order, or a defaulting supplier's invoice permanently locks in errors and exposes buyers to Input Tax Credit (ITC) reversals under Section 16(2)(c) and the Supreme Court's *Bhandari Scrap* precedent.
+Millions of enterprise buyers in India lose input tax credit due to **deemed auto-acceptance** on the government's GST Invoice Management System (IMS). If a supplier upload is flawed, delayed, or non-compliant, you absorb the financial error.
 
-**ITCGuard (itcguard)** automates pre-filing verification at T-48h before return deadlines without giving an LLM blind write access to government portals. Built on **TrueForge** with a **Daytona sandbox**, **FastMCP**, and **Gemini 3.1 Flash-Lite**, it reconciles four internal and external ledgers, recovers automatically from transient GSTN gateway timeouts, enforces Indian GST judicial rules, and pauses for human sign-off before executing any portal mutation or vendor notice.
+**ITCGuard (`itcguard`)** solves this with an autonomous compliance guardrail:
 
----
-
-### Execution Architecture
-
-`mermaid
-flowchart LR
-    A[T-48h Audit Prompt] --> B[gst-ims-mcp<br/>fetch_reconciliation_data]
-    B -.->|HTTP 503 Timeout| B
-    B --> C[ComplianceAuditor Sub-Agent<br/>4-Way Ledger Join]
-    C --> D{Policy & Legal Guardrails}
-    D -->|Exact 4-Way Match| E1[ACCEPT &middot; &#8377;1,00,000]
-    D -->|IMS Tax > Books| E2[KEEP_PENDING + EN/TA Notice]
-    D -->|Missing GRN| E3[KEEP_PENDING]
-    D -->|1-Char GSTIN Typo| E4[MANUAL_CA_REVIEW + Evidence Pack]
-    E1 & E2 & E3 & E4 --> F[Human Approval Gate]
-    F -->|Approved| G[submit_ims_decisions<br/>send_supplier_notice]
-    G --> H[<2-Min CFO Action Report]
-`
+* **Speak or Select:** Run an audit with simple, flexible prompts. Try natural request phrases.
+* **Smart Match &amp; Rank:** Cross-reference Purchases, IMS Inbox, GRN, and Bank UTR data with high confidence.
+* **Track to Approval:** Secure explicit authorization for actions, never allowing blind writes.
 
 ---
 
-### Verified Run Outcomes
+### &bull; System Architecture
 
-| Invoice | Supplier | 4-Way Audit Finding | Decision | Execution Status |
-| :--- | :--- | :--- | :---: | :--- |
-| INV-101 | Kovai Steel Works | Clean match across Books, IMS, GRN, and Bank UTR | ACCEPT | Processed (&#8377;1,00,000 ITC secured) |
-| INV-102 | Madras Logistics Pvt Ltd | IMS GST exceeds Purchase Register | KEEP_PENDING | Bilingual (English + Tamil) Notice Sent |
-| INV-103 | Apex Industrial | Warehouse GRN missing (unpaid) | KEEP_PENDING | Blocked from deemed auto-acceptance |
-| INV-104 | Sri Balaji Packaging | 1-character GSTIN mismatch (M1Z9 vs M1Z8) | MANUAL_CA_REVIEW | *Bhandari Scrap* hold + *Shaurya Alloys* pack |
+```mermaid
+graph TD
+    classDef main fill:#0F172A,stroke:#10B981,stroke-width:2px,color:#E2E8F0;
+    classDef process fill:#1E293B,stroke:#38BDF8,stroke-width:1.5px,color:#F1F5F9;
+    classDef check fill:#1E293B,stroke:#F59E0B,stroke-width:1.5px,color:#F8FAFC;
+    classDef execute fill:#10B981,fill-opacity:0.08,stroke:#10B981,stroke-width:2px,color:#34D399;
+    classDef audit fill:#0B0F19,stroke:#64748B,stroke-dasharray: 4;
 
-#### Engineering Highlights
-* **Gateway Timeout Self-Recovery:** Catches simulated 503 Gateway Timeout failures on etch_reconciliation_data, retries automatically, and logs [RECOVERED FROM 503 GATEWAY TIMEOUT] in the CFO audit trail.
-* **Domain Policy Skill (skills/gst-ims-policy/SKILL.md):** Encodes Indian GST IMS rules so minor clerical typos trigger CA review and 3-part genuineness evidence bundles (Tax Invoice + GRN + Bank UTR) rather than destructive auto-rejections.
-* **Zero Blind Writes:** submit_ims_decisions and send_supplier_notice remain strictly gated behind TrueForge's human approval card until a finance reviewer explicitly authorizes execution.
-
----
-
-### Repository Layout
-
-```text
-itcguard-coderelay5/
-├── assets/
-│   └── itcguard-banner.svg     # Custom animated 4-way reconciliation header
-├── data/
-│   ├── generate_data.py        # Synthetic 4-way GST IMS dataset generator
-│   ├── purchase_books.csv      # ERP Purchase Register
-│   ├── ims_portal_inbox.csv    # GSTN IMS Inbox snapshot
-│   └── warehouse_grn.csv       # Physical Goods Receipt Notes
-├── mcp_server/
-│   ├── gst_ims_mcp.py          # FastMCP server (503 recovery + gated write tools)
-│   └── requirements.txt        # Python dependencies
-└── skills/
-    └── gst-ims-policy/
-        └── SKILL.md            # GST IMS compliance rules & legal guardrails
-```
-
----
-
-### Quickstart
-
-```bash
-# 1. Generate synthetic 4-way datasets
-python data/generate_data.py
-
-# 2. Install dependencies and start the FastMCP server
-pip install -r mcp_server/requirements.txt
-python mcp_server/gst_ims_mcp.py
-
-# 3. Expose local MCP endpoint via Cloudflare Tunnel
-cloudflared tunnel --url http://127.0.0.1:8000
-
-# 4. Launch TrueForge, connect gst-ims-mcp + gst-ims-policy, and run itcguard
-npx @truefoundry/trueforge@latest
-```
-
-
+    A[T-48h Pre-Filing Audit Prompt]:::main
+    subgraph Ingestion_Pipeline [1. Ingestion & 503 Self-Healing]
+        B[fetch_reconciliation_data]:::process
+        B_error{HTTP 503 Timeout}:::check
+        B_retry[Retry Snapshot Attempt]:::process
+    end
+    subgraph Auditor_Triage [2. ComplianceAuditor Triage]
+        C[ComplianceAuditor Sub-Agent]:::process
+        P1[(Purchase Books)]:::audit
+        P2[(GSTN IMS Inbox)]:::audit
+        P3[(Warehouse GRNs)]:::audit
+        P4[(Bank Payment UTRs)]:::audit
+    end
+    subgraph Human_Gate [3. Interactive Approval Card]
+        D{Review Proposed Decisions?}:::check
+        D_accept[Authorize Execution]:::execute
+        D_reject[Reject &amp; Halt Process]:::check
+    end
+    subgraph Execution_Pipeline [4. Output & Live Operations]
+        E1[submit_ims_decisions]:::process
+        E2[send_supplier_notice]:::process
+        F[Generate CFO Action Report]:::execute
+    end
+    A --> B
+    B --> B_error
+    B_error -- Yes --> B_retry
+    B_retry --> B
+    B_error -- No / Resolved --> C
+    C --- P1 & P2 & P3 & P4
+    C --> D
+    D -->|Approve| D_accept
+    D -->|Reject| D_reject
+    D_accept --> E1 & E2
+    E1 & E2 --> F
