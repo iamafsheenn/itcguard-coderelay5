@@ -84,9 +84,10 @@ pip install -r mcp_server/requirements.txt
 python mcp_server/gst_ims_mcp.py
 
 # 3. Expose local MCP endpoint via Cloudflare Tunnel
-cloudflared tunnel --url [http://127.0.0.1:8000](http://127.0.0.1:8000)
+cloudflared tunnel --url http://127.0.0.1:8000
 
 # 4. Launch TrueForge, connect gst-ims-mcp + gst-ims-policy, and run itcguard
 npx @truefoundry/trueforge@latest
 ```
+
 
