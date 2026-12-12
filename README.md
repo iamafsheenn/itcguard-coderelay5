@@ -5,7 +5,7 @@
 <p align="center">
   <strong>ITCGuard checks every supplier invoice 4 ways before GSTR-2B lock, and nothing irreversible happens without a human yes.</strong><br/>
   Team Athera &middot; Code Relay 5.0 (IIT Bhubaneswar) &middot; Track: Web2 &mdash; Agentic AI &amp; TrueFoundry<br/>
-  <a href="https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing"><strong>Watch Live Agent Demo &rarr;</strong></a> &nbsp;|&nbsp;
+  <a href="https://drive.google.com/file/d/1ckyuKY7URYECkaRmhb3kuPRsO5k1XX_l/view?usp=sharing"><strong>Watch Live Agent Demo &rarr;</strong></a> &nbsp;|&nbsp;
   <a href="SYSTEM_PROMPT.md"><strong>Reproducible Agent Prompt &rarr;</strong></a> &nbsp;|&nbsp;
   <a href="skills/gst-ims-policy/SKILL.md"><strong>Compliance Policy (SKILL.md) &rarr;</strong></a>
 </p>
