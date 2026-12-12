@@ -40,10 +40,10 @@ Every invoice is cross-verified across **four independent data feeds** (`purchas
 
 | Invoice | Supplier | 4-Way Deterministic Audit Finding | Triage Decision | INR ITC Impact & Automated Action |
 | :--- | :--- | :--- | :---: | :--- |
-| **`INV-101`** | Kovai Steel Works | Exact match across ERP Books, GSTN IMS, Warehouse GRN (`GRN-501`), and Bank UTR (`UTR998811001`) | **`ACCEPT`** | **`&#8377;18,000` ITC Secured** (18% GST on `&#8377;1,00,000` taxable value) |
-| **`INV-102`** | Madras Logistics Pvt Ltd | IMS GST (`&#8377;12,600`) exceeds Books (`&#8377;9,000`) by `&#8377;3,600` + **SQLite Repeat Offender** (`2` prior late filings) | **`KEEP_PENDING`** | **`&#8377;12,600` Blocked**; escalated bilingual (**English + Tamil**) notice sent |
-| **`INV-103`** | Apex Industrial | Missing Warehouse GRN (`Section 16(2)(b)`) + `UNPAID` status (`Rule 37` 180-day payment watch) | **`KEEP_PENDING`** | **`&#8377;13,500` Blocked**; `ACCEPT` physically locked by Pydantic/GRN guardrail |
-| **`INV-104`** | Sri Balaji Packaging | 1-character GSTIN Mod-36 checksum failure (`33AAECS5510R1Z3` vs `33AAECS5510R1Z0`) | **`MANUAL_CA_REVIEW`** | **`&#8377;7,200` Held**; routed to CA with *Bhandari Scrap* + *Shaurya Alloys* bundle |
+| **`INV-101`** | Kovai Steel Works | Exact match across ERP Books, GSTN IMS, Warehouse GRN (`GRN-501`), and Bank UTR (`UTR998811001`) | **`ACCEPT`** | **`₹18,000` ITC Secured** (18% GST on `₹1,00,000` taxable value) |
+| **`INV-102`** | Madras Logistics Pvt Ltd | IMS GST (`₹12,600`) exceeds Books (`₹9,000`) by `₹3,600` + **SQLite Repeat Offender** (`2` prior late filings) | **`KEEP_PENDING`** | **`₹12,600` Blocked**; escalated bilingual (**English + Tamil**) notice sent |
+| **`INV-103`** | Apex Industrial | Missing Warehouse GRN (`Section 16(2)(b)`) + `UNPAID` status (`Rule 37` 180-day payment watch) | **`KEEP_PENDING`** | **`₹13,500` Blocked**; `ACCEPT` physically locked by Pydantic/GRN guardrail |
+| **`INV-104`** | Sri Balaji Packaging | 1-character GSTIN Mod-36 checksum failure (`33AAECS5510R1Z3` vs `33AAECS5510R1Z0`) | **`MANUAL_CA_REVIEW`** | **`₹7,200` Held**; routed to CA with *Bhandari Scrap* + *Shaurya Alloys* bundle |
 
 ### Reproducible Stress Benchmark (`data/generate_data.py`)
 * **Dataset Scale:** `5,000` synthetic B2B invoices (`seed=42`) with `1,248` injected anomalies (tax overstatements, missing GRNs, and Mod-36 GSTIN check-digit typos).
@@ -62,7 +62,7 @@ flowchart LR
     B -.->|HTTP 503 + STALE_DATA_WARNING| B
     B --> C[reconcile_4way<br/>Pandas 4-Way Join + Mod-36 + SQLite]
     C --> D{Deterministic Policy Triage}
-    D -->|4-Way Clean| E1[ACCEPT &#8377;18,000 ITC]
+    D -->|4-Way Clean| E1[ACCEPT ₹18,000 ITC]
     D -->|Tax Overstatement + Repeat Offender| E2[KEEP_PENDING + EN/TA Notice]
     D -->|Missing GRN + Rule 37| E3[KEEP_PENDING]
     D -->|1-Char GSTIN Typo| E4[MANUAL_CA_REVIEW]
