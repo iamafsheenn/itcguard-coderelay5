@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Model-Gemini_3.1_Flash--Lite-6366F1?style=flat-square&logo=google&logoColor=white" alt="Gemini 3.1 Flash-Lite" />
   <img src="https://img.shields.io/badge/Runtime-TrueForge_%2B_Daytona-0EA5E9?style=flat-square" alt="TrueForge + Daytona" />
   <img src="https://img.shields.io/badge/MCP_Server-1_Server_(6_Tools)-10B981?style=flat-square&logo=fastapi&logoColor=white" alt="FastMCP" />
-  <img src="https://img.shields.io/badge/Benchmark-5,000_Invoices_%7C_56.34ms-F59E0B?style=flat-square" alt="Benchmark" />
+  <img src="https://img.shields.io/badge/Benchmark-5,000_Invoices_%7C_4,419.52 ms-F59E0B?style=flat-square" alt="Benchmark" />
   <img src="https://img.shields.io/badge/Write_Gate-Two--Phase_Pydantic_Lock-EF4444?style=flat-square" alt="Write Gate" />
   <img src="https://img.shields.io/badge/Tests-4%2F4_Passing-22C55E?style=flat-square" alt="Unit Tests" />
 </p>
@@ -48,7 +48,7 @@ Every invoice is cross-verified across **four independent data feeds** (`purchas
 ### Reproducible Stress Benchmark (`data/generate_data.py`)
 * **Dataset Scale:** `5,000` synthetic B2B invoices (`seed=42`) with `1,248` injected anomalies (tax overstatements, missing GRNs, and Mod-36 GSTIN check-digit typos).
 * **Deterministic Recall:** **`1,248 / 1,248` anomalies detected (`100.0%` recall, `0` false negatives)**.
-* **Execution Latency:** **`56.34 ms`** total runtime on local Python/Pandas engine.
+* **Execution Latency:** **`4,419.52 ms`** total runtime on local Python/Pandas engine.
 
 ---
 
