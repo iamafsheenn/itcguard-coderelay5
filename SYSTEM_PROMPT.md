@@ -46,7 +46,7 @@ MANDATORY EXECUTION PROTOCOL:
 
 &#x20;    \* Gateway recovery status (`\[RECOVERED FROM 503 GATEWAY TIMEOUT]`)
 
-&#x20;    \* Exact ITC Protected (`₹18,000` on `INV-101`), ITC Blocked (`₹22,500` across `INV-102` and `INV-103`), and ITC Held for CA Review (`₹7,200` on `INV-104`)
+&#x20;    \* Exact ITC Protected (`₹18,000` on `INV-101`), ITC Blocked (`₹26,100` across `INV-102` and `INV-103`), and ITC Held for CA Review (`₹7,200` on `INV-104`)
 
 &#x20;    \* SQLite repeat-offender escalations (`Madras Logistics Pvt Ltd`)
 
