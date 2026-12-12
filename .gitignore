@@ -1,5 +1,8 @@
-﻿.env
-*.key
-__pycache__/
-*.sqlite
-data/submitted_ims_log.json
+﻿__pycache__/
+*.pyc
+.env
+data/supplier_history.db
+data/last_good_snapshot.json
+data/audit_commit_log.json
+submitted_ims_log.json
+itcguard_full_codebase.txt

@@ -1,0 +1,4 @@
+utr_reference,invoice_id,beneficiary_name,settled_amount,settlement_date,bank_status
+UTR998811001,INV-101,Kovai Steel Works,118000.0,2026-11-15,CLEARED
+UTR998811002,INV-102,Madras Logistics Pvt Ltd,59000.0,2026-11-16,CLEARED
+UTR998811004,INV-104,Sri Balaji Packaging,47200.0,2026-11-20,CLEARED

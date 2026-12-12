@@ -3,45 +3,47 @@
 </p>
 
 <p align="center">
-  <strong>Team Athera &middot; Code Relay 5.0 (IIT Bhubaneswar)</strong> &middot; Track: Web2 &mdash; Agentic AI &amp; TrueFoundry<br/>
-  <a href="https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing"><strong>Watch Live Agent Demo (45s End-to-End Run) &rarr;</strong></a>
+  <strong>ITCGuard checks every supplier invoice 4 ways before GSTR-2B lock, and nothing irreversible happens without a human yes.</strong><br/>
+  Team Athera &middot; Code Relay 5.0 (IIT Bhubaneswar) &middot; Web2 &mdash; Agentic AI &amp; TrueFoundry<br/>
+  <a href="https://drive.google.com/file/d/1ANIq3P7M23u-DliNl3BOP8PRSV_L2dfl/view?usp=sharing"><strong>Watch Live Agent Demo &rarr;</strong></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Model-Gemini_3.1_Flash--Lite-6366F1?style=flat-square&logo=google&logoColor=white" alt="Gemini 3.1 Flash-Lite" />
   <img src="https://img.shields.io/badge/Runtime-TrueForge_%2B_Daytona-0EA5E9?style=flat-square" alt="TrueForge + Daytona" />
-  <img src="https://img.shields.io/badge/MCP_Server-FastMCP_(3_Tools)-10B981?style=flat-square&logo=fastapi&logoColor=white" alt="FastMCP" />
-  <img src="https://img.shields.io/badge/Compliance-GST_IMS_4--Way_Audit-F59E0B?style=flat-square" alt="GST IMS 4-Way Audit" />
-  <img src="https://img.shields.io/badge/Safety-Human_Approval_Gate-EF4444?style=flat-square" alt="Human Approval Gate" />
+  <img src="https://img.shields.io/badge/MCP_Server-1_Server_(6_Tools)-10B981?style=flat-square&logo=fastapi&logoColor=white" alt="FastMCP" />
+  <img src="https://img.shields.io/badge/Benchmark-5,000_Invoices_%7C_56ms-F59E0B?style=flat-square" alt="Benchmark" />
+  <img src="https://img.shields.io/badge/Write_Gate-Two--Phase_Pydantic_Lock-EF4444?style=flat-square" alt="Write Gate" />
 </p>
 
 ---
 
-### Why ITCGuard Exists
+### Verified 4-Way Audit Outcomes
 
-Under India's **GST Invoice Management System (IMS)**, supplier invoices left unattended in a buyer's IMS inbox before GSTR-2B generation face **deemed auto-acceptance**. Accepting an overstated tax liability, an undelivered order, or a defaulting supplier's invoice permanently locks in reporting errors and exposes enterprises to Input Tax Credit (ITC) reversals under **Section 16(2)(c)** and the Supreme Court's ***Bhandari Scrap*** precedent.
+| Invoice | Supplier | Deterministic 4-Way Finding | Decision | Gated Execution & Memory Result |
+| :--- | :--- | :--- | :---: | :--- |
+| **`INV-101`** | Kovai Steel Works | Clean match across Books, IMS, GRN, and Bank Statement | **`ACCEPT`** | **`&#8377;18,000` ITC Secured** (on `&#8377;1,00,000` taxable value) |
+| **`INV-102`** | Madras Logistics Pvt Ltd | IMS GST (`&#8377;12,600`) exceeds Books (`&#8377;9,000`) + SQLite Repeat Offender (`2` prior late filings) | **`KEEP_PENDING`** | Escalated Bilingual (**English + Tamil**) Notice Dispatched |
+| **`INV-103`** | Apex Industrial | Missing Warehouse GRN (`Section 16(2)(b)`) + `UNPAID` (`Rule 37` 180-day watch) | **`KEEP_PENDING`** | Blocked from deemed auto-acceptance; `ACCEPT` physically blocked in code |
+| **`INV-104`** | Sri Balaji Packaging | 1-char GSTIN Mod-36 checksum failure (`M1Z3` vs `M1Z0`) | **`MANUAL_CA_REVIEW`** | Routed to CA under *Bhandari Scrap* + *Shaurya Alloys* 3-part bundle |
 
-**ITCGuard (`itcguard`)** operates as a **T-48h pre-filing compliance firewall** built on **TrueForge** with a **Daytona sandbox**, **FastMCP**, and **Gemini 3.1 Flash-Lite**:
-
-* **4-Way Ledger Reconciliation:** Joins ERP Purchase Books, GSTN IMS Inbox snapshots, Warehouse Goods Receipt Notes (GRNs), and Bank Payment UTRs in a single pass.
-* **Resilient API Recovery:** Automatically catches transient `503 Gateway Timeout` failures during portal ingestion, retries cleanly, and logs `[RECOVERED FROM 503 GATEWAY TIMEOUT]` in the executive report.
-* **Judicial & Domain Guardrails (`SKILL.md`):** Distinguishes genuine clerical typos (e.g., 1-character GSTIN mismatch routed to `MANUAL_CA_REVIEW` with a 3-part *Shaurya Alloys* genuineness bundle) from tax overstatements and missing deliveries.
-* **Zero Blind Portal Writes:** Enforces a strict human-in-the-loop approval gate before `submit_ims_decisions` or `send_supplier_notice` can execute.
+* **5,000-Invoice Stress Benchmark (`seed=42`):** Detected **1,248 / 1,248** injected anomalies (**100.0% recall**) in **56.34 ms**.
 
 ---
 
-### End-to-End Architecture
+### Quickstart
 
-```mermaid
-flowchart LR
-    A[T-48h Audit Prompt] --> B[gst-ims-mcp<br/>fetch_reconciliation_data]
-    B -.->|HTTP 503 Timeout| B
-    B --> C[ComplianceAuditor Sub-Agent<br/>4-Way Ledger Join]
-    C --> D{Policy & Legal Guardrails<br/>SKILL.md}
-    D -->|Exact 4-Way Match| E1[ACCEPT &middot; &#8377;1,00,000]
-    D -->|IMS Tax > Books| E2[KEEP_PENDING + EN/TA Notice]
-    D -->|Missing GRN| E3[KEEP_PENDING]
-    D -->|1-Char GSTIN Typo| E4[MANUAL_CA_REVIEW + Evidence Pack]
-    E1 & E2 & E3 & E4 --> F[Human Approval Gate]
-    F -->|Approved| G[submit_ims_decisions<br/>send_supplier_notice]
-    G --> H[&lt;2-Min CFO Action Report]
+```bash
+# 1. Generate 4-way CSV datasets (Books, IMS, GRN, Bank Statements) & run 5,000-row benchmark
+py data/generate_data.py
+
+# 2. Run automated unit tests (503 recovery, GSTIN checksum, GRN policy block, two-phase gate)
+py -m unittest discover -s tests -v
+
+# 3. Install dependencies and start the FastMCP HTTP server on 127.0.0.1:8000
+py -m pip install -r mcp_server/requirements.txt
+py mcp_server/gst_ims_mcp.py
+
+# 4. Expose local MCP endpoint via Cloudflare Tunnel and launch TrueForge
+cloudflared tunnel --url [http://127.0.0.1:8000](http://127.0.0.1:8000)
+npx @truefoundry/trueforge@latest

@@ -1,4 +1,4 @@
-inv_no,grn_id,received_qty_ok
-INV-101,GRN-501,True
-INV-102,GRN-502,True
-INV-104,GRN-504,True
+grn_id,invoice_id,received_date,qc_status,quantity_verified
+GRN-501,INV-101,2026-11-11,PASSED,True
+GRN-502,INV-102,2026-11-13,PASSED,True
+GRN-504,INV-104,2026-11-19,PASSED,True
