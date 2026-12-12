@@ -19,10 +19,10 @@ CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 mcp = FastMCP("itcguard-gst-ims")
 
-# In-memory state for 503 simulation & two-phase staging lock
 STATE = {
     "simulate_503_next": True,
     "staged_batches": {},
+    "committed_staging_ids": set(),
 }
 
 
@@ -67,7 +67,6 @@ def init_memory_db():
         )
         """
     )
-    # Seed Madras Logistics Pvt Ltd as a known repeat late-filer (triggers SKILL Rule 5)
     cur.execute(
         """
         INSERT OR IGNORE INTO supplier_history
@@ -90,12 +89,12 @@ def init_memory_db():
 init_memory_db()
 
 
-def load_4way_frames() -> dict[str, pd.DataFrame]:
+def load_4way_frames(data_dir: str = DATA_DIR) -> dict[str, pd.DataFrame]:
     return {
-        "books": pd.read_csv(os.path.join(DATA_DIR, "purchase_books.csv"), dtype=str),
-        "ims": pd.read_csv(os.path.join(DATA_DIR, "ims_portal_inbox.csv"), dtype=str),
-        "grn": pd.read_csv(os.path.join(DATA_DIR, "warehouse_grn.csv"), dtype=str),
-        "bank": pd.read_csv(os.path.join(DATA_DIR, "bank_statements.csv"), dtype=str),
+        "books": pd.read_csv(os.path.join(data_dir, "purchase_books.csv"), dtype=str),
+        "ims": pd.read_csv(os.path.join(data_dir, "ims_portal_inbox.csv"), dtype=str),
+        "grn": pd.read_csv(os.path.join(data_dir, "warehouse_grn.csv"), dtype=str),
+        "bank": pd.read_csv(os.path.join(data_dir, "bank_statements.csv"), dtype=str),
     }
 
 
@@ -104,6 +103,7 @@ def reset_demo_state() -> str:
     """Resets the 503 gateway trigger, staging cache, and SQLite memory to initial demo baseline."""
     STATE["simulate_503_next"] = True
     STATE["staged_batches"] = {}
+    STATE["committed_staging_ids"] = set()
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     init_memory_db()
@@ -132,7 +132,6 @@ def fetch_reconciliation_data() -> str:
         "bank_statements": frames["bank"].to_dict(orient="records"),
     }
 
-    # Ensure a valid last-good snapshot exists on disk
     if not os.path.exists(SNAPSHOT_PATH):
         with open(SNAPSHOT_PATH, "w", encoding="utf-8") as f:
             json.dump(
@@ -157,7 +156,6 @@ def fetch_reconciliation_data() -> str:
             indent=2,
         )
 
-    # Refresh snapshot with live data upon successful fetch
     with open(SNAPSHOT_PATH, "w", encoding="utf-8") as f:
         json.dump(
             {"snapshot_timestamp": datetime.utcnow().isoformat() + "Z", "data": live_payload},
@@ -176,18 +174,26 @@ def fetch_reconciliation_data() -> str:
     )
 
 
-@mcp.tool()
-def reconcile_4way() -> str:
-    """
-    Runs deterministic Pandas 4-way join across Purchase Books, IMS Inbox, Warehouse GRNs, and Bank Statements.
-    Validates Indian GSTIN Mod-36 checksums, Section 16(2) physical receipt, Rule 37 payment status,
-    SQLite repeat-offender history, and computes exact ITC amounts in INR.
-    """
-    frames = load_4way_frames()
-    books = frames["books"]
-    ims = frames["ims"]
-    grn = frames["grn"]
-    bank = frames["bank"]
+def run_4way_engine(
+    frames: dict[str, pd.DataFrame],
+    filing_reference_date: str = "2026-12-12",
+    db_path: str = DB_PATH,
+) -> dict:
+    """Core deterministic Pandas 4-way reconciliation engine with deduplication and Rule 37 day arithmetic."""
+    books_raw = frames["books"].copy()
+    ims_raw = frames["ims"].copy()
+    grn_raw = frames["grn"].copy()
+    bank_raw = frames["bank"].copy()
+
+    # Deduplicate each ledger on (supplier_gstin, invoice_id) / invoice_id so duplicates never double-count ITC
+    books_dup_ids = books_raw.loc[books_raw.duplicated(subset=["invoice_id"], keep="first"), "invoice_id"].tolist()
+    ims_dup_ids = ims_raw.loc[ims_raw.duplicated(subset=["invoice_id"], keep="first"), "invoice_id"].tolist()
+    duplicate_invoices_dropped = sorted(set(books_dup_ids + ims_dup_ids))
+
+    books = books_raw.drop_duplicates(subset=["invoice_id"], keep="first")
+    ims = ims_raw.drop_duplicates(subset=["invoice_id"], keep="first")
+    grn = grn_raw.drop_duplicates(subset=["invoice_id"], keep="first")
+    bank = bank_raw.drop_duplicates(subset=["invoice_id"], keep="first")
 
     merged = (
         books.merge(ims, on="invoice_id", suffixes=("_books", "_ims"), how="outer")
@@ -195,7 +201,8 @@ def reconcile_4way() -> str:
         .merge(bank, on="invoice_id", how="left")
     )
 
-    conn = sqlite3.connect(DB_PATH)
+    ref_dt = pd.to_datetime(filing_reference_date)
+    conn = sqlite3.connect(db_path)
     cur = conn.cursor()
 
     results = []
@@ -215,10 +222,16 @@ def reconcile_4way() -> str:
         bank_cleared = pd.notna(row.get("bank_status")) and str(row.get("bank_status")) == "CLEARED"
         payment_status = str(row.get("payment_status") or "UNPAID")
 
+        inv_date_str = str(row.get("invoice_date") or "").strip()
+        days_elapsed = None
+        rule37_breach = False
+        if inv_date_str and inv_date_str != "nan":
+            days_elapsed = int((ref_dt - pd.to_datetime(inv_date_str)).days)
+            rule37_breach = (days_elapsed > 180) and (payment_status != "PAID")
+
         books_gstin_valid = validate_gstin(books_gstin)
         ims_gstin_valid = validate_gstin(ims_gstin)
 
-        # Query SQLite supplier history
         cur.execute(
             "SELECT late_filing_count, past_discrepancy_count, last_audit_decision FROM supplier_history WHERE supplier_gstin = ?",
             (books_gstin,),
@@ -227,11 +240,12 @@ def reconcile_4way() -> str:
         late_filings = hist[0] if hist else 0
         past_discrepancies = hist[1] if hist else 0
         prior_decision = hist[2] if hist else None
-
         repeat_offender = (late_filings >= 2) or (past_discrepancies >= 1)
 
-        # Deterministic decision engine
         reasons = []
+        if inv_id in duplicate_invoices_dropped:
+            reasons.append("Duplicate ledger row deduplicated before ITC aggregation (zero double-counting).")
+
         if not ims_gstin_valid or books_gstin != ims_gstin:
             decision = "MANUAL_CA_REVIEW"
             itc_manual_review_inr += books_gst
@@ -245,8 +259,20 @@ def reconcile_4way() -> str:
             decision = "KEEP_PENDING"
             itc_blocked_inr += ims_gst
             reasons.append("Section 16(2)(b) violation: Missing Warehouse GRN (goods not physically received).")
-            if payment_status == "UNPAID":
-                reasons.append("Rule 37 watch: Invoice is UNPAID; track 180-day payment window from invoice date.")
+            if rule37_breach:
+                reasons.append(
+                    f"RULE_37_180_DAY_BREACH: {days_elapsed} days elapsed since {inv_date_str} (>180 days) with status {payment_status}; mandatory ITC reversal watch."
+                )
+            elif payment_status == "UNPAID":
+                reasons.append(
+                    f"Rule 37 watch: Invoice is UNPAID ({days_elapsed} days elapsed; 180-day statutory limit)."
+                )
+        elif rule37_breach:
+            decision = "KEEP_PENDING"
+            itc_blocked_inr += ims_gst
+            reasons.append(
+                f"RULE_37_180_DAY_BREACH: {days_elapsed} days elapsed since {inv_date_str} (>180 days) with status {payment_status}."
+            )
         elif abs(ims_gst - books_gst) > 0.01:
             decision = "KEEP_PENDING"
             itc_blocked_inr += ims_gst
@@ -284,6 +310,8 @@ def reconcile_4way() -> str:
                 "ims_itc_inr": ims_gst,
                 "has_grn": has_grn,
                 "bank_cleared": bank_cleared,
+                "days_elapsed": days_elapsed,
+                "rule37_180_day_breach": rule37_breach,
                 "memory_late_filings": late_filings,
                 "memory_repeat_offender": repeat_offender,
                 "recommended_decision": decision,
@@ -293,19 +321,29 @@ def reconcile_4way() -> str:
 
     conn.close()
 
-    return json.dumps(
-        {
-            "engine": "ITCGuard Deterministic Pandas 4-Way Engine",
-            "summary_metrics": {
-                "total_invoices": len(results),
-                "itc_protected_accept_inr": itc_protected_inr,
-                "itc_blocked_pending_inr": itc_blocked_inr,
-                "itc_manual_ca_review_inr": itc_manual_review_inr,
-            },
-            "invoice_results": results,
+    return {
+        "engine": "ITCGuard Deterministic Pandas 4-Way Engine",
+        "filing_reference_date": filing_reference_date,
+        "summary_metrics": {
+            "total_invoices": len(results),
+            "duplicate_invoices_dropped": duplicate_invoices_dropped,
+            "itc_protected_accept_inr": itc_protected_inr,
+            "itc_blocked_pending_inr": itc_blocked_inr,
+            "itc_manual_ca_review_inr": itc_manual_review_inr,
         },
-        indent=2,
-    )
+        "invoice_results": results,
+    }
+
+
+@mcp.tool()
+def reconcile_4way() -> str:
+    """
+    Runs deterministic Pandas 4-way join across Purchase Books, IMS Inbox, Warehouse GRNs, and Bank Statements.
+    Validates Indian GSTIN Mod-36 checksums, Section 16(2) physical receipt, Rule 37 180-day payment status,
+    duplicate invoice deduplication, SQLite repeat-offender history, and computes exact ITC amounts in INR.
+    """
+    frames = load_4way_frames()
+    return json.dumps(run_4way_engine(frames), indent=2)
 
 
 @mcp.tool()
@@ -328,7 +366,6 @@ def stage_ims_decisions(decisions_json: str) -> str:
         frames["grn"].loc[frames["grn"]["qc_status"] == "PASSED", "invoice_id"].tolist()
     )
 
-    # Hard policy guardrail in code: NEVER allow ACCEPT if GRN is missing
     for item in batch.decisions:
         if item.decision == "ACCEPT" and item.invoice_id not in grn_valid_invoices:
             return json.dumps(
@@ -385,8 +422,9 @@ def commit_ims_decisions(staging_id: str, approved: bool = False) -> str:
         )
 
     batch = STATE["staged_batches"].pop(staging_id)
+    STATE["committed_staging_ids"].add(staging_id)
     frames = load_4way_frames()
-    books_map = frames["books"].set_index("invoice_id").to_dict(orient="index")
+    books_map = frames["books"].drop_duplicates(subset=["invoice_id"]).set_index("invoice_id").to_dict(orient="index")
 
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
@@ -427,11 +465,32 @@ def commit_ims_decisions(staging_id: str, approved: bool = False) -> str:
 
 
 @mcp.tool()
-def send_supplier_notice(invoice_id: str, supplier_name: str, language_mode: str, message_body: str) -> str:
-    """Dispatches a bilingual (English + Tamil) discrepancy notice to a supplier for KEEP_PENDING invoices."""
+def send_supplier_notice(
+    invoice_id: str,
+    supplier_name: str,
+    language_mode: str,
+    message_body: str,
+    staging_id: str = "",
+    approved: bool = False,
+) -> str:
+    """
+    Dispatches a bilingual (English + Tamil) discrepancy notice to a supplier for KEEP_PENDING invoices.
+    Enforces a code-level human approval gate: refuses dispatch unless approved=True on a committed staging_id.
+    """
+    if not approved or staging_id not in STATE["committed_staging_ids"]:
+        return json.dumps(
+            {
+                "status": "NOTICE_BLOCKED_NO_APPROVAL",
+                "invoice_id": invoice_id,
+                "reason": "External supplier notice gate active: requires approved=True and a committed staging_id.",
+            },
+            indent=2,
+        )
+
     return json.dumps(
         {
             "status": "NOTICE_DISPATCHED",
+            "staging_id": staging_id,
             "invoice_id": invoice_id,
             "supplier_name": supplier_name,
             "language_mode": language_mode,
